@@ -12,7 +12,6 @@ shamefullyHoist: true
 strictPeerDependencies: false
 
 allowBuilds:
-  '@parcel/watcher': false
   better-sqlite3: true
   esbuild: false
   sharp: false
@@ -21,5 +20,5 @@ allowBuilds:
   vue-demi: false
 
 minimumReleaseAgeExclude:
-  - '@nuxt/*'
-  - nuxt-nightly
+  - env-runner@0.3.13
+  - nitro@3.0.261221-rc

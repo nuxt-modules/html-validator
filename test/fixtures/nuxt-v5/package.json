@@ -3,6 +3,7 @@
   "type": "module",
   "dependencies": {
     "@nuxtjs/html-validator": "latest",
-    "nuxt": "npm:nuxt-nightly@5x"
+    "nitro": "^3.0.261221-rc",
+    "nuxt": "^5.0.0-alpha.0"
   }
 }
