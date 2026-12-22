@@ -17,10 +17,13 @@ await setup({
   rootDir: fileURLToPath(new URL('../playground', import.meta.url)),
   build: true,
   nuxtConfig: {
+    htmlValidator: {
+      ignore: ['/ignored'],
+    },
     hooks: {
       'modules:before'() {
         const nuxt = useNuxt()
-        nuxt.options.nitro.prerender = { routes: ['/', '/redirect'] }
+        nuxt.options.nitro.prerender = { routes: ['/', '/redirect', '/ignored'] }
       },
     },
   },
@@ -42,6 +45,19 @@ describe('Nuxt prerender', () => {
       expect.stringContaining(
         '<a> element is not permitted as a descendant of <a>',
       ),
+    )
+  })
+
+  it('ignores ignored pages', async () => {
+    const ctx = useTestContext()
+    const html = await fsp.readFile(
+      resolve(ctx.nuxt!.options.nitro.output?.dir || '', 'public/ignored/index.html'),
+      'utf-8',
+    )
+
+    expect(html).toContain('This is an invalid nested anchor tag on an ignored page.')
+    expect(console.error).not.toHaveBeenCalledWith(
+      expect.stringContaining('/ignored'),
     )
   })
 

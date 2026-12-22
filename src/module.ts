@@ -105,7 +105,7 @@ export default defineNuxtModule<ModuleOptions>({
 
     logger.info(`Using ${colors.bold('html-validate')} to validate server-rendered HTML`)
 
-    const { usePrettier, failOnError, options, logLevel } = moduleOptions as Required<ModuleOptions>
+    const { usePrettier, failOnError, options, logLevel, ignore } = moduleOptions as Required<ModuleOptions>
 
     if (nuxt.options.htmlValidator?.options?.extends) {
       options.extends = nuxt.options.htmlValidator.options.extends
@@ -130,7 +130,7 @@ export default defineNuxtModule<ModuleOptions>({
 
     if (!nuxt.options.dev) {
       const validatorPath = await resolvePath(fileURLToPath(new URL('./runtime/validator', import.meta.url)))
-      const { useChecker, getValidator } = await import(isWindows ? pathToFileURL(validatorPath).href : validatorPath)
+      const { useChecker, getValidator, isIgnored } = await import(isWindows ? pathToFileURL(validatorPath).href : validatorPath)
       const validator = getValidator(options)
       const { checkHTML, invalidPages } = useChecker(validator, usePrettier, logLevel)
 
@@ -148,6 +148,9 @@ export default defineNuxtModule<ModuleOptions>({
       nuxt.hook('nitro:init', (nitro) => {
         nitro.hooks.hook('prerender:generate', (route) => {
           if (!route.contents || !route.fileName?.endsWith('.html')) {
+            return
+          }
+          if (isIgnored(route.route, ignore)) {
             return
           }
           if (route.contents.match(NuxtRedirectHtmlRegex)) {
