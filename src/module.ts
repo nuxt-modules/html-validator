@@ -3,7 +3,7 @@ import { colors } from 'consola/utils'
 import { isWindows } from 'std-env'
 import { genArrayFromRaw, genObjectFromRawEntries } from 'knitwork'
 
-import { addRendererPlugin, createResolver, defineNuxtModule, logger, resolvePath } from '@nuxt/kit'
+import { addRendererPlugin, addTypeTemplate, createResolver, defineNuxtModule, getNitroVersion, logger, resolvePath } from '@nuxt/kit'
 import { DEFAULTS, NuxtRedirectHtmlRegex } from './config'
 import type { ModuleOptions } from './config'
 
@@ -22,13 +22,82 @@ export default defineNuxtModule<ModuleOptions>({
     logLevel: nuxt.options.dev ? 'verbose' : 'warning',
   }),
   async setup(moduleOptions, nuxt) {
-    const resolver = createResolver(import.meta.url,
+    const resolver = createResolver(import.meta.url)
+    const serverTypes = resolver.resolve('./runtime/types.d.ts')
+    const nitroMajor = getNitroVersion(nuxt)
+    const usesRendererPlugin = Array.isArray((nuxt.options as { _rendererPlugins?: unknown })._rendererPlugins)
 
-    )
-    nuxt.hook('prepare:types', ({ references }) => {
-      const types = resolver.resolve('./runtime/types.d.ts')
-      references.push({ path: types })
+    nuxt.hook('prepare:types', ({ serverReferences }) => {
+      serverReferences?.push({ path: serverTypes })
     })
+
+    if (nitroMajor) {
+      if (nitroMajor === 2 && usesRendererPlugin) {
+        nuxt.hook('nitro:prepare:types', ({ references }) => {
+          references.push({ path: serverTypes })
+        })
+      }
+
+      addTypeTemplate({
+        filename: 'types/html-validator.d.ts',
+        getContents: () => {
+          if (nitroMajor === 2) {
+            if (usesRendererPlugin) {
+              return [
+                `import type { NuxtServerHooks } from 'nuxt/schema'`,
+                '',
+                `declare module 'nitropack' {`,
+                `  interface NitroRuntimeHooks {`,
+                `    'html-validator:check': NuxtServerHooks['html-validator:check']`,
+                `  }`,
+                `}`,
+                '',
+                `declare module 'nitropack/types' {`,
+                `  interface NitroRuntimeHooks {`,
+                `    'html-validator:check': NuxtServerHooks['html-validator:check']`,
+                `  }`,
+                `}`,
+                '',
+              ].join('\n')
+            }
+
+            return [
+              `import type { H3Event } from 'h3'`,
+              `import type { Result } from 'html-validate'`,
+              `import type { RenderResponse } from 'nitropack'`,
+              '',
+              `declare module 'nitropack' {`,
+              `  interface NitroRuntimeHooks {`,
+              `    'html-validator:check': (result: { valid: boolean, results: Result[] }, response: Partial<RenderResponse>, context: {`,
+              `      event: H3Event`,
+              `    }) => void | Promise<void>`,
+              `  }`,
+              `}`,
+              '',
+              `declare module 'nitropack/types' {`,
+              `  interface NitroRuntimeHooks {`,
+              `    'html-validator:check': (result: { valid: boolean, results: Result[] }, response: Partial<RenderResponse>, context: {`,
+              `      event: H3Event`,
+              `    }) => void | Promise<void>`,
+              `  }`,
+              `}`,
+              '',
+            ].join('\n')
+          }
+
+          return [
+            `import type { NuxtServerHooks } from 'nuxt/schema'`,
+            '',
+            `declare module 'nitro/types' {`,
+            `  interface NitroRuntimeHooks {`,
+            `    'html-validator:check': NuxtServerHooks['html-validator:check']`,
+            `  }`,
+            `}`,
+            '',
+          ].join('\n')
+        },
+      }, { nitro: true })
+    }
 
     if (nuxt.options._prepare || moduleOptions.enabled === false) {
       return
@@ -44,8 +113,8 @@ export default defineNuxtModule<ModuleOptions>({
 
     if (nuxt.options.dev) {
       addRendererPlugin({
-        nuxt: resolver.resolve('./runtime/renderer'),
-        nitro2: resolver.resolve('./runtime/nitro'),
+        nuxt: resolver.resolve('./runtime/server/renderer'),
+        nitro2: resolver.resolve('./runtime/server/nitro'),
       })
 
       nuxt.hook('nitro:config', (config) => {

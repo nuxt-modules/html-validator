@@ -12,7 +12,7 @@ const callHook = vi.hoisted(() => vi.fn())
 vi.mock('#html-validator-config', () => ({ default: config }))
 vi.mock('nuxt/server', () => ({ useServerHooks: () => ({ callHook }) }))
 
-const { default: plugin } = await import('../src/runtime/renderer')
+const { default: plugin } = await import('../src/runtime/server/renderer')
 
 type RenderDocument = (document: { html: string }, context: { event: { url: URL } }) => Promise<void>
 

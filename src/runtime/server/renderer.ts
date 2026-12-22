@@ -1,6 +1,6 @@
 import type { RendererPlugin } from 'nuxt/server'
 import { useServerHooks } from 'nuxt/server'
-import { useChecker, getValidator, isIgnored } from './validator'
+import { useChecker, getValidator, isIgnored } from '../validator'
 // @ts-expect-error virtual module
 import config from '#html-validator-config'
 
