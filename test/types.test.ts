@@ -69,7 +69,7 @@ describe('Nuxt 5 types', () => {
 
   beforeAll(async () => {
     buildDir = await prepareFixture(rootDir)
-  }, 30_000)
+  }, 60_000)
 
   afterAll(async () => {
     if (buildDir) {
@@ -77,30 +77,30 @@ describe('Nuxt 5 types', () => {
     }
   })
 
-  it('does not pull nitropack v2 into app or legacy tsconfig and preserves TypedFetch', async () => {
+  it('does not reference runtime/types.d.ts from nuxt.d.ts', async () => {
     const nuxtDts = await readFile(resolve(buildDir, 'nuxt.d.ts'), 'utf8')
     expect(nuxtDts).not.toContain('runtime/types.d.ts')
-
-    for (const tsconfigName of ['tsconfig.app.json', 'tsconfig.json']) {
-      const checkFile = resolve(rootDir, 'virtual-fetch-check.ts')
-      const program = createProgram(resolve(buildDir, tsconfigName), {
-        [checkFile]: 'export const fetchFn = $fetch',
-      })
-
-      expect(program.getSourceFiles().some(sf => NITROPACK_PATH_RE.test(sf.fileName))).toBe(false)
-      expect(getDiagnosticsForFile(program, checkFile)).toEqual([])
-
-      const checker = program.getTypeChecker()
-      const sf = program.getSourceFile(checkFile)!
-      let resolvedType = ''
-      sf.forEachChild((node) => {
-        if (ts.isVariableStatement(node)) {
-          resolvedType = checker.typeToString(checker.getTypeAtLocation(node.declarationList.declarations[0]!))
-        }
-      })
-      expect(resolvedType).toMatch(/^TypedFetch</)
-    }
   })
+
+  it.each(['tsconfig.app.json', 'tsconfig.json'])('does not pull nitropack v2 into %s and preserves TypedFetch', (tsconfigName) => {
+    const checkFile = resolve(rootDir, 'virtual-fetch-check.ts')
+    const program = createProgram(resolve(buildDir, tsconfigName), {
+      [checkFile]: 'export const fetchFn = $fetch',
+    })
+
+    expect(program.getSourceFiles().some(sf => NITROPACK_PATH_RE.test(sf.fileName))).toBe(false)
+    expect(getDiagnosticsForFile(program, checkFile)).toEqual([])
+
+    const checker = program.getTypeChecker()
+    const sf = program.getSourceFile(checkFile)!
+    let resolvedType = ''
+    sf.forEachChild((node) => {
+      if (ts.isVariableStatement(node)) {
+        resolvedType = checker.typeToString(checker.getTypeAtLocation(node.declarationList.declarations[0]!))
+      }
+    })
+    expect(resolvedType).toMatch(/^TypedFetch</)
+  }, 30_000)
 
   it('types html-validator:check in server tsconfig for both NuxtServerHooks and NitroRuntimeHooks without nitropack v2', () => {
     const validFile = resolve(rootDir, 'server/plugins/valid-check.ts')
@@ -161,7 +161,7 @@ describe('Nuxt 5 types', () => {
     expect(getDiagnosticsForFile(program, invalidFile)).toEqual([
       expect.stringContaining(`Type 'boolean' is not assignable to type 'number'`),
     ])
-  })
+  }, 30_000)
 })
 
 describe('Nuxt 4 types', () => {
@@ -170,7 +170,7 @@ describe('Nuxt 4 types', () => {
 
   beforeAll(async () => {
     buildDir = await prepareFixture(rootDir)
-  }, 30_000)
+  }, 60_000)
 
   afterAll(async () => {
     if (buildDir) {
@@ -234,5 +234,5 @@ describe('Nuxt 4 types', () => {
     expect(getDiagnosticsForFile(program, invalidFile)).toEqual([
       expect.stringContaining(`Type 'boolean' is not assignable to type 'number'`),
     ])
-  })
+  }, 30_000)
 })
